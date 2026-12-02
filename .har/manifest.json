@@ -1,0 +1,41 @@
+{
+  "version": "1",
+  "runtimeVersion": "1.0.0",
+  "cliVersion": "2.0.0-next.15",
+  "outputDir": ".har",
+  "createdAt": "2026-12-02T23:36:15.594Z",
+  "updatedAt": "2026-12-02T23:36:15.594Z",
+  "adaptationSummary": "Rails app: ruby ecosystem (bundle + npm install), shared Postgres (template seeded with demo family) and Redis, PM2 web/css/worker, CI-equivalent verify (zeitwerk, health, minitest, encryption tests, rswag, rubocop, biome, brakeman) and a sign-in readiness smoke",
+  "profile": "default",
+  "fileChecksums": {
+    ".gitignore": "3c00f0a1e56e2b15",
+    "README.md": "354443c2c9af7360",
+    "STAGES.md": "26c7517c5d52b212",
+    "docker-compose.agent.yml": "ac87e0e6ba478aa3",
+    "ecosystem.agent.template.cjs": "bea02ebcaf13546b",
+    "env.template": "f6949d6ea34e07a6",
+    "gitignore.template": "3c00f0a1e56e2b15",
+    "harness.env": "a200f176fcb3185c",
+    "justfile": "4031b427c60cd8c0",
+    "stages.json": "78c09ef08d3f3590",
+    "stages/README.sh": "23b2e858dd2dc27a",
+    "stages/api-health.sh": "935bdde7cf0f7cab",
+    "stages/rails-db.sh": "d5bf19cd18edab58",
+    "stages/readiness.sh": "8c8d7574d52d54b4",
+    "stages/sure-readiness.sh": "b9f22bc33c6f9044"
+  },
+  "templateChecksums": {
+    "STAGES.md": "26c7517c5d52b212",
+    "stages/README.sh": "23b2e858dd2dc27a",
+    "stages/readiness.sh": "8c8d7574d52d54b4",
+    "ecosystem.agent.template.cjs": "d61d6abc056ca32e",
+    "env.template": "d219f0f4ae1e60a1",
+    "stages/api-health.sh": "935bdde7cf0f7cab",
+    "docker-compose.agent.yml": "391c6bd079f77ef5",
+    ".gitignore": "3c00f0a1e56e2b15",
+    "harness.env": "da0f5f6160256cd5",
+    "justfile": "4031b427c60cd8c0",
+    "stages.json": "ac87f0db5339e6a6",
+    "README.md": "12a06e026e63f073"
+  }
+}
