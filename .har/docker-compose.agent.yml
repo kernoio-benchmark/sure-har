@@ -1,0 +1,52 @@
+# Shared infrastructure — ONE instance serves all agent slots (fixed ports).
+# Only services listed in HARNESS_INFRA_SERVICES (harness.env) are started
+# by `har env setup-infra` / `har env launch`.
+#
+# - db: Postgres 16 with pgvector, the image the project's devcontainer uses
+#   (VectorStore::Pgvector needs the `vector` extension). Host port comes from
+#   the `db` lane in HARNESS_INFRA_PORT_LANES. Each slot gets its own databases
+#   (agent_<id> for development, agent_<id>_test* for the test suite).
+# - redis: Sidekiq, Action Cable and the cache. HAR has no redis port lane, so
+#   the host port is fixed here (16690); each slot uses its own logical
+#   database number (redis://localhost:16690/<agent id>).
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    restart: always
+    ports:
+      - "${AGENT_DB_PORT:-15520}:5432"
+    environment:
+      POSTGRES_PASSWORD: password
+    volumes:
+      - agent-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    command:
+      - postgres
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+      - -c
+      - pg_stat_statements.track=all
+      - -c
+      - max_connections=300
+    shm_size: 256m
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "${AGENT_REDIS_PORT:-16690}:6379"
+    volumes:
+      - agent-redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  agent-db-data:
+  agent-redis-data:

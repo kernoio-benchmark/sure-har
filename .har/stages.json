@@ -1,0 +1,158 @@
+{
+  "version": "1",
+  "agentSlots": {
+    "min": 1,
+    "max": 3
+  },
+  "commitGate": {
+    "enabled": true,
+    "mode": "block",
+    "scope": "worktrees"
+  },
+  "stages": [
+    {
+      "id": "setup-infra",
+      "kind": "setup",
+      "description": "Shared infrastructure (Docker, template DB)"
+    },
+    {
+      "id": "launch",
+      "kind": "launch",
+      "description": "Launch an isolated agent environment slot",
+      "artifacts": [
+        {
+          "path": ".env.agent.{agentId}",
+          "kind": "file",
+          "description": "Generated per-agent environment file in the session work dir"
+        }
+      ]
+    },
+    {
+      "id": "verify",
+      "kind": "verify",
+      "description": "Verification pipeline: runs stages.json verificationStages in order (tier \"quick\" by default; --full runs the whole list)",
+      "acceptsArgs": [
+        "--full"
+      ],
+      "artifacts": [
+        {
+          "path": ".har/artifacts",
+          "kind": "directory",
+          "description": "Optional verification outputs such as reports, traces, screenshots, and logs"
+        }
+      ]
+    },
+    {
+      "id": "status",
+      "kind": "inspect",
+      "description": "Inspect a running agent environment slot",
+      "artifacts": [
+        {
+          "path": ".har/logs",
+          "kind": "directory",
+          "description": "Optional harness logs"
+        }
+      ]
+    },
+    {
+      "id": "logs",
+      "kind": "inspect",
+      "description": "Read recent logs for an agent slot"
+    },
+    {
+      "id": "teardown",
+      "kind": "teardown",
+      "description": "Stop processes and release agent slot resources"
+    },
+    {
+      "id": "boot",
+      "kind": "test",
+      "tier": "quick",
+      "description": "Eager-load the app (bin/rails zeitwerk:check): every constant loads and Rails boots",
+      "command": "bin/rails zeitwerk:check",
+      "requiresAgentId": true,
+      "timeoutMs": 300000
+    },
+    {
+      "id": "api-health",
+      "kind": "test",
+      "tier": "quick",
+      "description": "Rails health endpoint (GET /up) on the slot's Puma port",
+      "script": "stages/api-health.sh",
+      "requiresAgentId": true
+    },
+    {
+      "id": "lint-ruby",
+      "kind": "test",
+      "tier": "full",
+      "description": "RuboCop (CI lint job)",
+      "command": "bin/rubocop",
+      "requiresAgentId": true,
+      "timeoutMs": 600000
+    },
+    {
+      "id": "lint-erb",
+      "kind": "test",
+      "tier": "full",
+      "description": "ERB lint (pre-PR checklist)",
+      "command": "bundle exec erb_lint --lint-all",
+      "requiresAgentId": true,
+      "timeoutMs": 600000
+    },
+    {
+      "id": "lint-js",
+      "kind": "test",
+      "tier": "full",
+      "description": "Biome lint (CI lint_js job)",
+      "command": "${NPM_BIN:-npm} run lint",
+      "requiresAgentId": true,
+      "timeoutMs": 300000
+    },
+    {
+      "id": "brakeman",
+      "kind": "test",
+      "tier": "full",
+      "description": "Brakeman security scan (CI scan_ruby job)",
+      "command": "bin/brakeman --no-pager --quiet",
+      "requiresAgentId": true,
+      "timeoutMs": 600000
+    },
+    {
+      "id": "unit-tests",
+      "kind": "test",
+      "tier": "full",
+      "description": "Full Minitest suite plus encryption tests, on the slot's own test database (CI test_unit job)",
+      "script": "stages/unit-tests.sh",
+      "requiresAgentId": true,
+      "timeoutMs": 3600000
+    },
+    {
+      "id": "api-docs",
+      "kind": "test",
+      "tier": "full",
+      "description": "rswag OpenAPI documentation specs (bundle exec rspec, CI test_api_docs job)",
+      "command": ".har/stages/rails-test-db.sh {agentId} bundle exec rspec",
+      "requiresAgentId": true,
+      "timeoutMs": 900000
+    },
+    {
+      "id": "readiness",
+      "kind": "test",
+      "tier": "full",
+      "description": "Agent usable: sign in as the demo user and load the dashboard (HARNESS_READINESS_CMD)",
+      "script": "stages/readiness.sh",
+      "requiresAgentId": true
+    }
+  ],
+  "verificationStages": [
+    "boot",
+    "api-health",
+    "lint-ruby",
+    "lint-erb",
+    "lint-js",
+    "brakeman",
+    "unit-tests",
+    "api-docs",
+    "readiness"
+  ]
+}
