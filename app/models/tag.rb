@@ -16,6 +16,8 @@ class Tag < ApplicationRecord
   has_many :transactions, through: :taggings, source: :taggable, source_type: "Transaction"
   has_many :import_mappings, as: :mappable, dependent: :destroy, class_name: "Import::Mapping"
 
+  normalizes :name, with: ->(name) { name.strip }
+
   validates :name, presence: true, uniqueness: { scope: :family }
   validates :name, exclusion: { in: [ UNTAGGED_FILTER_VALUE ] }
   validates :color, format: { with: /\A#[0-9A-Fa-f]{6}\z/ }, allow_nil: true
