@@ -109,6 +109,9 @@ The full tier mirrors the Rails jobs of `.github/workflows/ci.yml`:
 The test stages run with `RAILS_ENV=test`, their own `DATABASE_URL`, and with
 `SELF_HOSTED` / `SELF_HOSTING_ENABLED` removed: the slot env file is the
 development environment, and the suite assumes managed mode.
+They also run with `TZ=UTC`, as CI does: several tests mix `Date.today` (host
+time zone) with `Date.current` (UTC), and fail around midnight on a non-UTC
+machine.
 
 Not run by the harness: system tests (`test/system`, need Chrome + Selenium;
 CI `test_system`), `bundler-audit --update` and `bin/importmap audit` (need the
