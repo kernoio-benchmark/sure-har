@@ -1,0 +1,152 @@
+{
+  "version": "1",
+  "agentSlots": {
+    "min": 1,
+    "max": 3
+  },
+  "commitGate": {
+    "enabled": true,
+    "mode": "block",
+    "scope": "worktrees"
+  },
+  "stages": [
+    {
+      "id": "setup-infra",
+      "kind": "setup",
+      "description": "Shared infrastructure (Docker, template DB)"
+    },
+    {
+      "id": "launch",
+      "kind": "launch",
+      "description": "Launch an isolated agent environment slot",
+      "artifacts": [
+        {
+          "path": ".env.agent.{agentId}",
+          "kind": "file",
+          "description": "Generated per-agent environment file in the session work dir"
+        }
+      ]
+    },
+    {
+      "id": "verify",
+      "kind": "verify",
+      "description": "Verification pipeline: runs stages.json verificationStages in order (tier \"quick\" by default; --full runs the whole list)",
+      "acceptsArgs": [
+        "--full"
+      ],
+      "artifacts": [
+        {
+          "path": ".har/artifacts",
+          "kind": "directory",
+          "description": "Optional verification outputs such as reports, traces, screenshots, and logs"
+        }
+      ]
+    },
+    {
+      "id": "status",
+      "kind": "inspect",
+      "description": "Inspect a running agent environment slot",
+      "artifacts": [
+        {
+          "path": ".har/logs",
+          "kind": "directory",
+          "description": "Optional harness logs"
+        }
+      ]
+    },
+    {
+      "id": "logs",
+      "kind": "inspect",
+      "description": "Read recent logs for an agent slot"
+    },
+    {
+      "id": "teardown",
+      "kind": "teardown",
+      "description": "Stop processes and release agent slot resources"
+    },
+    {
+      "id": "api-health",
+      "kind": "test",
+      "tier": "quick",
+      "description": "Rails health endpoint (/up) of the slot's Puma",
+      "script": "stages/api-health.sh",
+      "requiresAgentId": true
+    },
+    {
+      "id": "readiness",
+      "kind": "test",
+      "tier": "full",
+      "description": "Agent usable: demo login works over HTTP (HARNESS_READINESS_CMD)",
+      "script": "stages/readiness.sh",
+      "requiresAgentId": true
+    },
+    {
+      "id": "zeitwerk",
+      "kind": "test",
+      "tier": "quick",
+      "description": "Boot the app and eager-load every constant (bin/rails zeitwerk:check)",
+      "command": "${BUNDLE_BIN:-bundle} exec bin/rails zeitwerk:check",
+      "requiresAgentId": true
+    },
+    {
+      "id": "unit-tests",
+      "kind": "test",
+      "tier": "full",
+      "description": "Minitest unit + integration suite (bin/rails test; no system tests) against the slot's own test database",
+      "command": "env -u SELF_HOSTED -u SELF_HOSTING_ENABLED TZ=UTC RAILS_ENV=test DATABASE_URL=\"postgresql://postgres:password@localhost:${PGPORT}/sure_test_agent_${AGENT_ID}\" REDIS_URL=\"redis://localhost:16690/${AGENT_ID}\" bash -c 'bin/rails db:create db:schema:load && bin/rails test'",
+      "requiresAgentId": true,
+      "timeoutMs": 2700000
+    },
+    {
+      "id": "encryption-tests",
+      "kind": "test",
+      "tier": "full",
+      "description": "Tests that only run with Active Record encryption configured (as in CI)",
+      "command": "env -u SELF_HOSTED -u SELF_HOSTING_ENABLED TZ=UTC RAILS_ENV=test DATABASE_URL=\"postgresql://postgres:password@localhost:${PGPORT}/sure_test_agent_${AGENT_ID}\" REDIS_URL=\"redis://localhost:16690/${AGENT_ID}\" ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY=test ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY=test ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT=test bash -c 'mapfile -t files < <(grep -rl --include=\"*_test.rb\" \"encryption_ready?\" test | sort) && bin/rails test \"${files[@]}\"'",
+      "requiresAgentId": true
+    },
+    {
+      "id": "api-docs-specs",
+      "kind": "test",
+      "tier": "full",
+      "description": "rswag request specs that back docs/api/openapi.yaml (bundle exec rspec)",
+      "command": "env -u SELF_HOSTED -u SELF_HOSTING_ENABLED TZ=UTC RAILS_ENV=test DATABASE_URL=\"postgresql://postgres:password@localhost:${PGPORT}/sure_test_agent_${AGENT_ID}\" REDIS_URL=\"redis://localhost:16690/${AGENT_ID}\" ${BUNDLE_BIN:-bundle} exec rspec",
+      "requiresAgentId": true
+    },
+    {
+      "id": "rubocop",
+      "kind": "test",
+      "tier": "full",
+      "description": "Ruby lint (bin/rubocop)",
+      "command": "bin/rubocop",
+      "requiresAgentId": true
+    },
+    {
+      "id": "biome-lint",
+      "kind": "test",
+      "tier": "full",
+      "description": "JS lint (npm run lint \u2192 biome lint)",
+      "command": "npm run lint",
+      "requiresAgentId": true
+    },
+    {
+      "id": "brakeman",
+      "kind": "test",
+      "tier": "full",
+      "description": "Static security scan (bin/brakeman)",
+      "command": "bin/brakeman --no-pager -q",
+      "requiresAgentId": true
+    }
+  ],
+  "verificationStages": [
+    "zeitwerk",
+    "api-health",
+    "unit-tests",
+    "encryption-tests",
+    "api-docs-specs",
+    "rubocop",
+    "biome-lint",
+    "brakeman",
+    "readiness"
+  ]
+}
