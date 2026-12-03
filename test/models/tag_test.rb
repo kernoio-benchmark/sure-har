@@ -77,6 +77,26 @@ class TagTest < ActiveSupport::TestCase
     assert_equal [ new_tag.id ], Tagging.where(taggable_id: taggable_id).pluck(:tag_id)
   end
 
+  test "strips leading and trailing whitespace from the name" do
+    tag = families(:dylan_family).tags.create!(name: "  Travel \t", color: "#e99537")
+
+    assert_equal "Travel", tag.reload.name
+  end
+
+  test "a name that differs from an existing tag only by surrounding whitespace is not unique" do
+    tag = families(:dylan_family).tags.new(name: " #{tags(:one).name} ", color: "#e99537")
+
+    assert_not tag.valid?
+    assert_includes tag.errors[:name], "has already been taken"
+  end
+
+  test "a name made only of whitespace is blank" do
+    tag = families(:dylan_family).tags.new(name: "   ", color: "#e99537")
+
+    assert_not tag.valid?
+    assert_includes tag.errors[:name], "can't be blank"
+  end
+
   test "rejects the reserved Untagged filter sentinel as a name" do
     tag = families(:dylan_family).tags.new(name: Tag::UNTAGGED_FILTER_VALUE, color: "#e99537")
 
